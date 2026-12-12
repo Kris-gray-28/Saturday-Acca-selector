@@ -279,9 +279,15 @@ async function admin(b) {
         `picks?round_id=eq.${encodeURIComponent(roundId)}&select=player,teams`
       );
 
+      const results = await sb(
+        'GET',
+        `round_results?round_id=eq.${encodeURIComponent(roundId)}&won=eq.true`
+      );
+
       return {
         roundId,
-        players: picks.length
+        players: picks.length,
+        winners: results.length
       };
     }
     default:

@@ -78,6 +78,7 @@ function render() {
     '<label for="fx">Fixtures, one per line</label><textarea id="fx" spellcheck="false" placeholder="Premiership, Celtic, 1/4, Hibs, 9/1">' + esc(st.fixturesText) + '</textarea>' +
     '<p class="muted">Format: League, Home team, Home odds, Away team, Away odds. Odds can be decimal (1.25) or fractional (1/4).</p>' +
     '<button id="save">Save round</button></div>' +
+    '<button id="calc">Calculate stats</button>' +
     '<div class="card"><h2>Players</h2>' +
     st.players.map((p) => '<div class="row' + (p.active ? '' : ' off') + '"><span>' + esc(p.name) + (p.active ? '' : ' (removed)') + (p.hasPin ? '' : ' <span class="muted">no PIN yet</span>') + '</span><span>' +
       (p.active ? '<button class="del" data-rm="' + esc(p.name) + '">Remove</button>' : '<button class="plain" data-add="' + esc(p.name) + '">Re-add</button>') +
@@ -85,6 +86,7 @@ function render() {
       (p.hasPin ? '<button class="plain" data-rp="' + esc(p.name) + '">Reset PIN</button>' : '') + '</span></div>').join('') +
     '<label for="nn">Add a player</label><div style="display:flex;gap:8px"><input id="nn" placeholder="e.g. Davie B"><button id="add">Add</button></div></div>';
   $('#save').onclick = () => run('admin_saveround', { lock_at: new Date($('#lock').value).toISOString(), picks_each: $('#pe').value, acca_size: $('#as').value, fixturesText: $('#fx').value }, 'Round saved.');
+  $('#calc').onclick = () => run('admin_calculatestats', {}, 'Stats calculated.');
   $('#add').onclick = () => run('admin_add', { name: $('#nn').value }, 'Player added.');
 }
 document.addEventListener('click', (e) => {

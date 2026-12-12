@@ -1,0 +1,7 @@
+{
+  "name": "saturday-acca",
+  "version": "1.0.0",
+  "private": true,
+  "engines": { "node": ">=18" },
+  "scripts": { "test": "node tests/test.js" }
+}

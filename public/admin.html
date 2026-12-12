@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Acca admin</title>
+<style>
+:root{--green:#0f3d2e;--mint:#cfeadb;--gold:#ffd34d;--bg:#f2f4f0;--ink:#14201b;--mute:#52605a;--line:#c9d2cc}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{background:var(--green);color:#fff;padding:16px}
+h1{margin:0;font-size:22px}h2{margin:0 0 10px;font-size:18px}
+main{max-width:640px;margin:0 auto;padding:16px}
+.card{background:#fff;border-radius:12px;padding:14px;margin-bottom:14px}
+label{display:block;font-weight:600;margin:10px 0 4px}
+input,textarea{font:inherit;width:100%;min-height:44px;padding:8px 10px;border-radius:10px;border:1px solid #8a968f;background:#fff}
+textarea{min-height:200px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px}
+button{font:inherit;cursor:pointer;min-height:44px;padding:0 16px;border-radius:10px;border:0;background:var(--gold);font-weight:700;color:var(--ink)}
+button.plain{background:transparent;border:1px solid var(--line);font-weight:600}
+button.del{background:transparent;color:#9b2c1f;font-weight:600}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:2px 0;border-bottom:1px solid #eef1ee}
+.err{background:#fde8e5;color:#8a2417;border-radius:10px;padding:10px 12px;margin-bottom:12px}
+.ok{background:var(--mint);border-radius:10px;padding:10px 12px;margin-bottom:12px}
+.muted{color:var(--mute);font-size:13px}
+.off{opacity:.55}
+</style>
+</head>
+<body>
+<header><h1>Acca admin</h1></header>
+<main id="app"></main>
+<script>
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let adminPin = '';
+try { adminPin = sessionStorage.getItem('adminPin') || ''; } catch (e) {}
+let st = null, msg = null;
+
+async function call(action, extra) {
+  const r = await fetch('/api/rpc', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, adminPin, ...extra }) });
+  const j = await r.json().catch(() => ({ error: 'Bad response from server' }));
+  if (!r.ok) throw new Error(j.error || 'Error');
+  return j;
+}
+async function run(action, extra, okText) {
+  try { st = await call(action, extra); msg = okText ? { kind: 'ok', text: okText } : null; }
+  catch (e) { msg = { kind: 'err', text: e.message }; if (!st) adminPin = ''; }
+  render();
+}
+
+// Default lock: the coming Saturday at 14:00 (your browser's local time).
+function nextSat2pm() {
+  const d = new Date(); d.setHours(14, 0, 0, 0);
+  d.setDate(d.getDate() + ((6 - d.getDay() + 7) % 7));
+  const p = (n) => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T14:00';
+}
+function toLocalInput(iso) {
+  const d = new Date(iso), p = (n) => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T' + p(d.getHours()) + ':' + p(d.getMinutes());
+}
+
+function render() {
+  const app = $('#app');
+  const banner = msg ? '<div class="' + (msg.kind === 'err' ? 'err' : 'ok') + '">' + esc(msg.text) + '</div>' : '';
+  if (!st) {
+    app.innerHTML = banner + '<div class="card"><label for="ap">Admin PIN</label><input id="ap" type="password" autocomplete="current-password"><p><button id="in">Sign in</button></p></div>';
+    $('#in').onclick = () => { adminPin = $('#ap').value; try { sessionStorage.setItem('adminPin', adminPin); } catch (e) {} run('admin_state'); };
+    return;
+  }
+  const r = st.round;
+  app.innerHTML = banner +
+    '<div class="card"><h2>This week\'s round</h2>' +
+    (r ? '<p class="muted">Current round: ' + esc(r.id) + ' · ' + st.votedCount + ' player(s) have voted. Saving again for the same date keeps their picks.</p>' : '<p class="muted">No round yet.</p>') +
+    '<label for="lock">Voting locks (your local time)</label><input id="lock" type="datetime-local" value="' + (r ? toLocalInput(r.lock_at) : nextSat2pm()) + '">' +
+    '<div class="two"><div><label for="pe">Picks each</label><input id="pe" type="number" min="1" max="20" value="' + (r ? r.picks_each : 5) + '"></div>' +
+    '<div><label for="as">Teams in acca</label><input id="as" type="number" min="2" max="12" value="' + (r ? r.acca_size : 4) + '"></div></div>' +
+    '<label for="fx">Fixtures, one per line</label><textarea id="fx" spellcheck="false" placeholder="Premiership, Celtic, 1/4, Hibs, 9/1">' + esc(st.fixturesText) + '</textarea>' +
+    '<p class="muted">Format: League, Home team, Home odds, Away team, Away odds. Odds can be decimal (1.25) or fractional (1/4).</p>' +
+    '<button id="save">Save round</button></div>' +
+    '<div class="card"><h2>Players</h2>' +
+    st.players.map((p) => '<div class="row' + (p.active ? '' : ' off') + '"><span>' + esc(p.name) + (p.active ? '' : ' (removed)') + (p.hasPin ? '' : ' <span class="muted">no PIN yet</span>') + '</span><span>' +
+      (p.active ? '<button class="del" data-rm="' + esc(p.name) + '">Remove</button>' : '<button class="plain" data-add="' + esc(p.name) + '">Re-add</button>') +
+      (p.voted ? '<button class="plain" data-ul="' + esc(p.name) + '">Unlock picks</button>' : '') +
+      (p.hasPin ? '<button class="plain" data-rp="' + esc(p.name) + '">Reset PIN</button>' : '') + '</span></div>').join('') +
+    '<label for="nn">Add a player</label><div style="display:flex;gap:8px"><input id="nn" placeholder="e.g. Davie B"><button id="add">Add</button></div></div>';
+  $('#save').onclick = () => run('admin_saveround', { lock_at: new Date($('#lock').value).toISOString(), picks_each: $('#pe').value, acca_size: $('#as').value, fixturesText: $('#fx').value }, 'Round saved.');
+  $('#add').onclick = () => run('admin_add', { name: $('#nn').value }, 'Player added.');
+}
+document.addEventListener('click', (e) => {
+  const t = e.target;
+  if (t.dataset.rm && confirm('Remove ' + t.dataset.rm + '? Their past picks are kept.')) run('admin_remove', { name: t.dataset.rm }, 'Removed.');
+  if (t.dataset.ul && confirm('Unlock ' + t.dataset.ul + "'s picks? Their current picks are deleted and they pick again.")) run('admin_unlock', { name: t.dataset.ul }, 'Unlocked.');
+  if (t.dataset.add) run('admin_add', { name: t.dataset.add }, 'Re-added.');
+  if (t.dataset.rp && confirm('Reset ' + t.dataset.rp + "'s PIN? They'll choose a new one next time.")) run('admin_resetpin', { name: t.dataset.rp }, 'PIN reset.');
+});
+if (adminPin) run('admin_state'); else render();
+</script>
+</body>
+</html>

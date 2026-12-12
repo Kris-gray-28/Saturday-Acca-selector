@@ -276,6 +276,11 @@ async function admin(b) {
         roundId: rounds[0]?.id || null
       };
     }
+    default:
+      throw fail(400, 'Unknown action');
+    }
+    }
+
 async function handle(b) {
   if (b.action === 'state') return state(b);
   if (b.action === 'submit') return submit(b);

@@ -124,15 +124,21 @@ function buildAcca(round, picks) {
 }
 
 async function calculateStats(roundId) {
+  console.log("Starting calculation", roundId);
+
   const picks = await sb(
     'GET',
     `picks?round_id=eq.${encodeURIComponent(roundId)}`
   );
 
+  console.log("Picks loaded:", picks.length);
+
   const results = await sb(
     'GET',
     `round_results?round_id=eq.${encodeURIComponent(roundId)}&won=eq.true`
   );
+
+  console.log("Results loaded:", results.length);
 
   const winners = new Set(results.map(r => r.team));
 
@@ -145,6 +151,25 @@ async function calculateStats(roundId) {
       }
     }
 
+    console.log("Saving", pick.player, correct);
+
+    await sb(
+      'POST',
+      'round_stats',
+      {
+        round_id: roundId,
+        player: pick.player,
+        correct_picks: correct,
+        total_picks: pick.teams.length,
+        profit: correct
+      },
+      'return=minimal'
+    );
+  }
+
+  return { ok: true };
+}
+
     await upsert(
       'round_stats',
       'round_id,player',
@@ -153,7 +178,7 @@ async function calculateStats(roundId) {
         player: pick.player,
         correct_picks: correct,
         total_picks: pick.teams.length,
-        points: correct
+        profit: correct
       }
     );
   }
@@ -327,26 +352,17 @@ async function admin(b) {
       await upsert('rounds', 'id', { id, lock_at: lock.toISOString(), picks_each: picksEach, acca_size: accaSize, fixtures });
       return adminState();
     }
-     case 'admin_calculatestats': {
-        const rounds = await sb(
-          'GET',
-          'rounds?select=id&order=lock_at.desc&limit=1'
-        );
-
-        if (!rounds[0]) {
-          throw fail(400, 'No round found');
-        }
-
-        await calculateStats(rounds[0].id);
-
-        return adminState();
+      case 'admin_calculatestats': {
+        return {
+          test: 'reached admin_calculatestats'
+        };
       }
 
-      default:
-        throw fail(400, 'Unknown action');
-  
-  }
-}
+            default:
+              throw fail(400, 'Unknown action');
+        
+        }
+      }
 
 async function handle(b) {
   if (b.action === 'state') return state(b);

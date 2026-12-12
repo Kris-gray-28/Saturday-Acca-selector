@@ -123,88 +123,15 @@ function buildAcca(round, picks) {
   };
 }
 
-async function calculateStats(roundId) {
-  console.log("Starting calculation", roundId);
-
-  const picks = await sb(
-    'GET',
-    `picks?round_id=eq.${encodeURIComponent(roundId)}`
-  );
-
-  console.log("Picks loaded:", picks.length);
-
-  const results = await sb(
-    'GET',
-    `round_results?round_id=eq.${encodeURIComponent(roundId)}&won=eq.true`
-  );
-
-  console.log("Results loaded:", results.length);
-
-  const winners = new Set(results.map(r => r.team));
-
-  for (const pick of picks) {
-    let correct = 0;
-
-    for (const team of pick.teams) {
-      if (winners.has(team.team)) {
-        correct++;
-      }
-    }
-
-    console.log("Saving", pick.player, correct);
-
-    await sb(
-      'POST',
-      'round_stats',
-      {
-        round_id: roundId,
-        player: pick.player,
-        correct_picks: correct,
-        total_picks: pick.teams.length,
-        profit: correct
-      },
-      'return=minimal'
-    );
-  }
-
-  return { ok: true };
-}
-
-
-
 async function loadAll() {
   const [players, rounds] = await Promise.all([
     sb('GET', 'players?select=name,pin_hash,active&order=name'),
     sb('GET', 'rounds?select=*&order=lock_at.desc&limit=1'),
   ]);
-
   const round = rounds[0] || null;
-
-  const picks = round
-    ? await sb(
-        'GET',
-        `picks?round_id=eq.${encodeURIComponent(round.id)}&select=player,teams`
-      )
-    : [];
-
-  const results = round
-    ? await sb(
-        'GET',
-        `round_results?round_id=eq.${encodeURIComponent(round.id)}`
-      )
-    : [];
-
-  const stats = round
-    ? await sb(
-        'GET',
-        `round_stats?round_id=eq.${encodeURIComponent(round.id)}`
-      )
-    : [];
-
-  return { players, round, picks, results, stats };
+  const picks = round ? await sb('GET', `picks?round_id=eq.${encodeURIComponent(round.id)}&select=player,teams`) : [];
+  return { players, round, picks };
 }
-
-
 
 // Checks name + PIN. First time a player uses a PIN it is saved as theirs.
 async function authenticate(b, players) {
@@ -338,23 +265,10 @@ async function admin(b) {
       await upsert('rounds', 'id', { id, lock_at: lock.toISOString(), picks_each: picksEach, acca_size: accaSize, fixtures });
       return adminState();
     }
-    case 'admin_calculatestats': {
-      const rounds = await sb(
-        'GET',
-        'rounds?select=id&order=lock_at.desc&limit=1'
-      );
-
-      if (!rounds[0]) {
-        throw fail(400, 'No round found');
-      }
-
-      await calculateStats(rounds[0].id);
-
-      return {
-        ok: true,
-        round: rounds[0].id
-      };
-    }
+    default:
+      throw fail(400, 'Unknown action');
+  }
+}
 
 async function handle(b) {
   if (b.action === 'state') return state(b);
@@ -365,23 +279,13 @@ async function handle(b) {
 
 module.exports = async (req, res) => {
   try {
-    if (req.method !== 'POST') {
-      return res.status(405).json({ error: 'POST only' });
-    }
-
-    const body =
-      typeof req.body === 'string'
-        ? JSON.parse(req.body || '{}')
-        : req.body || {};
-
+    if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
+    const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {};
     res.status(200).json(await handle(body));
-
   } catch (e) {
-    console.error('RPC ERROR:', e);
-
-    res.status(e.status || 500).json({
-      error: e.message || String(e),
-      stack: String(e.stack || '')
-    });
+    if (!e.status) console.error(e);
+    res.status(e.status || 500).json({ error: e.status ? e.message : 'Server error - check the Vercel logs' });
   }
 };
+module.exports.handle = handle;
+module.exports.parseFixtures = parseFixtures;

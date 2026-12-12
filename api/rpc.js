@@ -170,21 +170,7 @@ async function calculateStats(roundId) {
   return { ok: true };
 }
 
-    await upsert(
-      'round_stats',
-      'round_id,player',
-      {
-        round_id: roundId,
-        player: pick.player,
-        correct_picks: correct,
-        total_picks: pick.teams.length,
-        profit: correct
-      }
-    );
-  }
 
-  return { ok: true };
-}
 
 async function loadAll() {
   const [players, rounds] = await Promise.all([
@@ -373,13 +359,23 @@ async function handle(b) {
 
 module.exports = async (req, res) => {
   try {
-    if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
-    const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {};
+    if (req.method !== 'POST') {
+      return res.status(405).json({ error: 'POST only' });
+    }
+
+    const body =
+      typeof req.body === 'string'
+        ? JSON.parse(req.body || '{}')
+        : req.body || {};
+
     res.status(200).json(await handle(body));
+
   } catch (e) {
-    if (!e.status) console.error(e);
-    res.status(e.status || 500).json({ error: e.status ? e.message : 'Server error - check the Vercel logs' });
+    console.error('RPC ERROR:', e);
+
+    res.status(e.status || 500).json({
+      error: e.message || String(e),
+      stack: String(e.stack || '')
+    });
   }
 };
-module.exports.handle = handle;
-module.exports.parseFixtures = parseFixtures;

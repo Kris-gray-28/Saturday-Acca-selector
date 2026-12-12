@@ -266,14 +266,16 @@ async function admin(b) {
       return adminState();
     }
 
-    case 'admin_calculatestats':
-    return { ok: true };
+    case 'admin_calculatestats': {
+      const rounds = await sb(
+        'GET',
+        'rounds?select=id&order=lock_at.desc&limit=1'
+      );
 
-    default:
-      throw fail(400, 'Unknown action');
-  }
-}
-
+      return {
+        roundId: rounds[0]?.id || null
+      };
+    }
 async function handle(b) {
   if (b.action === 'state') return state(b);
   if (b.action === 'submit') return submit(b);

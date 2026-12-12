@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Acca admin</title>
 <style>
-:root{--green:#0f3d2e;--mint:#cfeadb;--gold:#ffd34d;--bg:#f2f4f0;--ink:#14201b;--mute:#52605a;--line:#c9d2cc}
+:root{--green:#0f3d2e;--mint:#cfeadb;--gold:#4dff5c;--bg:#f2f4f0;--ink:#14201b;--mute:#52605a;--line:#c9d2cc}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
 header{background:var(--green);color:#fff;padding:16px}
@@ -77,7 +77,8 @@ function render() {
     '<div><label for="as">Teams in acca</label><input id="as" type="number" min="2" max="12" value="' + (r ? r.acca_size : 4) + '"></div></div>' +
     '<label for="fx">Fixtures, one per line</label><textarea id="fx" spellcheck="false" placeholder="Premiership, Celtic, 1/4, Hibs, 9/1">' + esc(st.fixturesText) + '</textarea>' +
     '<p class="muted">Format: League, Home team, Home odds, Away team, Away odds. Odds can be decimal (1.25) or fractional (1/4).</p>' +
-    '<button id="save">Save round</button></div>' +
+    '<button id="save">Save round</button>' +
+    '<button id="calc" style="margin-left:8px">Calculate stats</button></div>' +
     '<div class="card"><h2>Players</h2>' +
     st.players.map((p) => '<div class="row' + (p.active ? '' : ' off') + '"><span>' + esc(p.name) + (p.active ? '' : ' (removed)') + (p.hasPin ? '' : ' <span class="muted">no PIN yet</span>') + '</span><span>' +
       (p.active ? '<button class="del" data-rm="' + esc(p.name) + '">Remove</button>' : '<button class="plain" data-add="' + esc(p.name) + '">Re-add</button>') +
@@ -85,6 +86,7 @@ function render() {
       (p.hasPin ? '<button class="plain" data-rp="' + esc(p.name) + '">Reset PIN</button>' : '') + '</span></div>').join('') +
     '<label for="nn">Add a player</label><div style="display:flex;gap:8px"><input id="nn" placeholder="e.g. Davie B"><button id="add">Add</button></div></div>';
   $('#save').onclick = () => run('admin_saveround', { lock_at: new Date($('#lock').value).toISOString(), picks_each: $('#pe').value, acca_size: $('#as').value, fixturesText: $('#fx').value }, 'Round saved.');
+  $('#calc').onclick = () => run('admin_calculatestats', {}, 'Stats calculated.');
   $('#add').onclick = () => run('admin_add', { name: $('#nn').value }, 'Player added.');
 }
 document.addEventListener('click', (e) => {

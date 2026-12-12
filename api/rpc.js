@@ -266,7 +266,7 @@ async function admin(b) {
       return adminState();
     }
 
-    case 'admin_calculatestats': {
+  case 'admin_calculatestats': {
       const rounds = await sb(
         'GET',
         'rounds?select=id&order=lock_at.desc&limit=1'
@@ -320,6 +320,10 @@ async function admin(b) {
         ok: true,
         players: picks.length
       };
+    }
+    default:
+      throw fail(400, 'Unknown action');
+    }
     }
 
 async function handle(b) {

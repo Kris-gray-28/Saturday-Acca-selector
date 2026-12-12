@@ -338,17 +338,23 @@ async function admin(b) {
       await upsert('rounds', 'id', { id, lock_at: lock.toISOString(), picks_each: picksEach, acca_size: accaSize, fixtures });
       return adminState();
     }
-      case 'admin_calculatestats': {
-        return {
-          test: 'reached admin_calculatestats'
-        };
+    case 'admin_calculatestats': {
+      const rounds = await sb(
+        'GET',
+        'rounds?select=id&order=lock_at.desc&limit=1'
+      );
+
+      if (!rounds[0]) {
+        throw fail(400, 'No round found');
       }
 
-            default:
-              throw fail(400, 'Unknown action');
-        
-        }
-      }
+      await calculateStats(rounds[0].id);
+
+      return {
+        ok: true,
+        round: rounds[0].id
+      };
+    }
 
 async function handle(b) {
   if (b.action === 'state') return state(b);

@@ -123,15 +123,77 @@ function buildAcca(round, picks) {
   };
 }
 
+async function calculateStats(roundId) {
+  const picks = await sb(
+    'GET',
+    `picks?round_id=eq.${encodeURIComponent(roundId)}`
+  );
+
+  const results = await sb(
+    'GET',
+    `round_results?round_id=eq.${encodeURIComponent(roundId)}&won=eq.true`
+  );
+
+  const winners = new Set(results.map(r => r.team));
+
+  for (const pick of picks) {
+    let correct = 0;
+
+    for (const team of pick.teams) {
+      if (winners.has(team.team)) {
+        correct++;
+      }
+    }
+
+    await upsert(
+      'round_stats',
+      'round_id,player',
+      {
+        round_id: roundId,
+        player: pick.player,
+        correct_picks: correct,
+        total_picks: pick.teams.length,
+        points: correct
+      }
+    );
+  }
+
+  return { ok: true };
+}
+
 async function loadAll() {
   const [players, rounds] = await Promise.all([
     sb('GET', 'players?select=name,pin_hash,active&order=name'),
     sb('GET', 'rounds?select=*&order=lock_at.desc&limit=1'),
   ]);
+
   const round = rounds[0] || null;
-  const picks = round ? await sb('GET', `picks?round_id=eq.${encodeURIComponent(round.id)}&select=player,teams`) : [];
-  return { players, round, picks };
+
+  const picks = round
+    ? await sb(
+        'GET',
+        `picks?round_id=eq.${encodeURIComponent(round.id)}&select=player,teams`
+      )
+    : [];
+
+  const results = round
+    ? await sb(
+        'GET',
+        `round_results?round_id=eq.${encodeURIComponent(round.id)}`
+      )
+    : [];
+
+  const stats = round
+    ? await sb(
+        'GET',
+        `round_stats?round_id=eq.${encodeURIComponent(round.id)}`
+      )
+    : [];
+
+  return { players, round, picks, results, stats };
 }
+
+
 
 // Checks name + PIN. First time a player uses a PIN it is saved as theirs.
 async function authenticate(b, players) {
@@ -265,8 +327,24 @@ async function admin(b) {
       await upsert('rounds', 'id', { id, lock_at: lock.toISOString(), picks_each: picksEach, acca_size: accaSize, fixtures });
       return adminState();
     }
-    default:
-      throw fail(400, 'Unknown action');
+     case 'admin_calculatestats': {
+        const rounds = await sb(
+          'GET',
+          'rounds?select=id&order=lock_at.desc&limit=1'
+        );
+
+        if (!rounds[0]) {
+          throw fail(400, 'No round found');
+        }
+
+        await calculateStats(rounds[0].id);
+
+        return adminState();
+      }
+
+      default:
+        throw fail(400, 'Unknown action');
+  
   }
 }
 

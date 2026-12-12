@@ -272,8 +272,16 @@ async function admin(b) {
         'rounds?select=id&order=lock_at.desc&limit=1'
       );
 
+      const roundId = rounds[0]?.id;
+
+      const picks = await sb(
+        'GET',
+        `picks?round_id=eq.${encodeURIComponent(roundId)}&select=player,teams`
+      );
+
       return {
-        roundId: rounds[0]?.id || null
+        roundId,
+        players: picks.length
       };
     }
     default:

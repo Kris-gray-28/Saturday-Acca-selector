@@ -265,6 +265,10 @@ async function admin(b) {
       await upsert('rounds', 'id', { id, lock_at: lock.toISOString(), picks_each: picksEach, acca_size: accaSize, fixtures });
       return adminState();
     }
+
+    case 'admin_calculatestats':
+    return { ok: true };
+
     default:
       throw fail(400, 'Unknown action');
   }

@@ -284,15 +284,42 @@ async function admin(b) {
         `round_results?round_id=eq.${encodeURIComponent(roundId)}&won=eq.true`
       );
 
+      const winners = new Set(results.map(r => r.team));
+
+      await sb(
+        'DELETE',
+        `round_stats?round_id=eq.${encodeURIComponent(roundId)}`,
+        undefined,
+        'return=minimal'
+      );
+
+      for (const pick of picks) {
+        let correct = 0;
+
+        for (const team of pick.teams) {
+          if (winners.has(team.team)) {
+            correct++;
+          }
+        }
+
+        await sb(
+          'POST',
+          'round_stats',
+          {
+            round_id: roundId,
+            player: pick.player,
+            correct_picks: correct,
+            total_picks: pick.teams.length,
+            profit: correct
+          },
+          'return=minimal'
+        );
+      }
+
       return {
-        roundId,
-        players: picks.length,
-        winners: results.length
+        ok: true,
+        players: picks.length
       };
-    }
-    default:
-      throw fail(400, 'Unknown action');
-    }
     }
 
 async function handle(b) {
